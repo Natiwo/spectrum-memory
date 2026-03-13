@@ -1,0 +1,56 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "spectrum-memory"
+version = "0.1.0"
+description = "Persistent semantic memory for AI agents. Local-first, SQLite, embeddings."
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.10"
+authors = [{ name = "Claudiomar Estevam", email = "claudio@natiwo.com.br" }]
+keywords = ["ai", "memory", "semantic-search", "mcp", "sqlite", "embeddings", "llm"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+    "Topic :: Database",
+]
+
+[project.optional-dependencies]
+semantic = ["sentence-transformers>=3.0.0"]
+mcp = ["mcp[cli]>=1.0.0"]
+all = ["spectrum-memory[semantic,mcp]"]
+
+[project.scripts]
+spm = "spectrum_memory.cli:main"
+spectrum-mcp-py = "spectrum_memory.mcp_server:main"
+
+[project.urls]
+Homepage = "https://github.com/Natiwo/spectrum"
+Repository = "https://github.com/Natiwo/spectrum"
+Documentation = "https://github.com/Natiwo/spectrum"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/spectrum_memory"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+target-version = "py310"
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "N", "W", "UP"]
+
+[tool.mypy]
+python_version = "3.10"
+strict = true
