@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+import builtins
 import json
 import math
 import os
 import sqlite3
 import struct
+import unicodedata
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -22,6 +24,11 @@ from .types import (
 )
 
 DEFAULT_DB_PATH = Path.home() / ".spectrum" / "spectrum.db"
+
+
+def _fold(text: str) -> str:
+    decomposed = unicodedata.normalize("NFD", text)
+    return "".join(c for c in decomposed if not unicodedata.combining(c)).lower()
 
 
 def _cosine_similarity(a: list[float], b: list[float]) -> float:
@@ -63,6 +70,7 @@ class SqliteStorage:
         self._db.execute("PRAGMA busy_timeout = 5000")
         self._db.execute("PRAGMA synchronous = NORMAL")
         self._db.execute("PRAGMA foreign_keys = ON")
+        self._db.create_function("fold", 1, _fold, deterministic=True)
         self._initialize()
 
     def _initialize(self) -> None:
@@ -81,7 +89,7 @@ class SqliteStorage:
             CREATE INDEX IF NOT EXISTS idx_memories_updated ON memories(updated_at);
         """)
 
-    def save(self, input: MemoryInput, embedding: list[float] | None = None) -> Memory:
+    def save(self, input: MemoryInput, embedding: builtins.list[float] | None = None) -> Memory:
         now = datetime.now(timezone.utc).isoformat()
         tags = json.dumps(input.tags or [])
         emb_blob = _embedding_to_bytes(embedding) if embedding else None
@@ -100,13 +108,18 @@ class SqliteStorage:
         )
         self._db.commit()
 
+        row = self._db.execute(
+            "SELECT created_at FROM memories WHERE scope = ? AND key = ?",
+            (input.scope, input.key),
+        ).fetchone()
+
         return Memory(
             scope=input.scope,
             key=input.key,
             value=input.value,
             tags=input.tags or [],
             embedding=embedding,
-            created_at=now,
+            created_at=row["created_at"],
             updated_at=now,
         )
 
@@ -116,7 +129,7 @@ class SqliteStorage:
         ).fetchone()
         return _row_to_memory(row) if row else None
 
-    def list(self, scope: str, options: ListOptions | None = None) -> list[Memory]:
+    def list(self, scope: str, options: ListOptions | None = None) -> builtins.list[Memory]:
         opts = options or ListOptions()
         query = "SELECT * FROM memories WHERE scope = ?"
         params: list[str | int] = [scope]
@@ -136,8 +149,8 @@ class SqliteStorage:
         self._db.commit()
         return cursor.rowcount > 0
 
-    def search(self, options: SearchOptions) -> list[SearchResult]:
-        terms = [t for t in options.query.lower().split() if t]
+    def search(self, options: SearchOptions) -> builtins.list[SearchResult]:
+        terms = [_fold(t) for t in options.query.split() if t]
         if not terms:
             return []
 
@@ -149,7 +162,7 @@ class SqliteStorage:
             conditions.append("scope = ?")
             params.append(options.scope)
 
-        term_conds = ["(LOWER(value) LIKE ? OR LOWER(key) LIKE ?)" for _ in terms]
+        term_conds = ["(fold(value) LIKE ? OR fold(key) LIKE ?)" for _ in terms]
         conditions.append(f"({' AND '.join(term_conds)})")
         for term in terms:
             params.extend([f"%{term}%", f"%{term}%"])
@@ -164,8 +177,8 @@ class SqliteStorage:
         ]
 
     def search_semantic(
-        self, embedding: list[float], options: SemanticSearchOptions
-    ) -> list[SearchResult]:
+        self, embedding: builtins.list[float], options: SemanticSearchOptions
+    ) -> builtins.list[SearchResult]:
         query = "SELECT * FROM memories WHERE embedding IS NOT NULL"
         params: list[str] = []
 
@@ -192,7 +205,18 @@ class SqliteStorage:
             for row, score in scored
         ]
 
-    def list_scopes(self) -> list[ScopeInfo]:
+    def list_all(self) -> builtins.list[Memory]:
+        rows = self._db.execute("SELECT * FROM memories ORDER BY scope, key").fetchall()
+        return [_row_to_memory(r) for r in rows]
+
+    def set_embedding(self, scope: str, key: str, embedding: builtins.list[float]) -> None:
+        self._db.execute(
+            "UPDATE memories SET embedding = ? WHERE scope = ? AND key = ?",
+            (_embedding_to_bytes(embedding), scope, key),
+        )
+        self._db.commit()
+
+    def list_scopes(self) -> builtins.list[ScopeInfo]:
         rows = self._db.execute(
             "SELECT scope, COUNT(*) as count FROM memories GROUP BY scope ORDER BY scope"
         ).fetchall()

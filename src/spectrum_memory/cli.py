@@ -88,6 +88,15 @@ def cmd_search(memory: Spectrum, args: argparse.Namespace) -> None:
     print(f"Total: {len(results)}")
 
 
+def cmd_reindex(memory: Spectrum, _args: argparse.Namespace) -> None:
+    try:
+        count = memory.reindex()
+    except ImportError as e:
+        print(f"Erro: {e}", file=sys.stderr)
+        sys.exit(1)
+    print(f"Reindexadas: {count} memorias")
+
+
 def cmd_scopes(memory: Spectrum, _args: argparse.Namespace) -> None:
     scopes = memory.list_scopes()
     if not scopes:
@@ -136,6 +145,9 @@ def main() -> None:
     p_search.add_argument("--semantic", action="store_true", help="Busca semantica")
     p_search.add_argument("--limit", type=int, help="Limite de resultados")
 
+    # reindex
+    sub.add_parser("reindex", help="Re-embedar todas as memorias com o modelo atual")
+
     # scopes
     sub.add_parser("scopes", help="Listar scopes")
 
@@ -147,7 +159,7 @@ def main() -> None:
         parser.print_help()
         sys.exit(0)
 
-    memory = Spectrum(semantic=False)
+    memory = Spectrum()
 
     handlers = {
         "save": cmd_save,
@@ -155,6 +167,7 @@ def main() -> None:
         "delete": cmd_delete,
         "list": cmd_list,
         "search": cmd_search,
+        "reindex": cmd_reindex,
         "scopes": cmd_scopes,
         "stats": cmd_stats,
     }
