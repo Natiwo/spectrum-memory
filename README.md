@@ -38,6 +38,8 @@ Everything:
 pip install spectrum-memory[all]
 ```
 
+**Setting up with an AI agent?** Point it at [AGENT.md](AGENT.md) — a step-by-step playbook the agent follows to install Spectrum, register the MCP server, and teach itself how to use persistent memory.
+
 ## Usage
 
 ### As a library
